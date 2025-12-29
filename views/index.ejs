@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Calixto OmniSystem Admin</title>
+    <script src="/socket.io/socket.io.js"></script>
+    
+    <style>
+        :root {
+            --neon-blue: #00f3ff;
+            --neon-green: #00ff41;
+            --neon-pink: #ff00de;
+            --neon-red: #ff3131;
+            --dark-bg: #0a0a0f;
+            --card-bg: #13131f;
+        }
+
+        body {
+            background-color: var(--dark-bg);
+            color: #fff;
+            font-family: 'Courier New', monospace;
+            padding: 20px;
+            margin: 0;
+        }
+
+        h1 { 
+            text-align: center; 
+            text-shadow: 0 0 10px var(--neon-blue); 
+            margin-bottom: 40px; 
+            font-size: 2em;
+        }
+
+        /* GRID DE CLIENTES */
+        .grid-container {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
+            gap: 25px;
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        /* CARD DO CLIENTE */
+        .card {
+            background: var(--card-bg);
+            border: 1px solid #333;
+            border-left: 5px solid var(--neon-blue);
+            padding: 20px;
+            border-radius: 12px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.7);
+            transition: all 0.3s ease;
+            display: flex;
+            flex-direction: column;
+        }
+        .card:hover { 
+            transform: translateY(-5px); 
+            border-color: var(--neon-green);
+            box-shadow: 0 0 20px rgba(0, 243, 255, 0.2);
+        }
+
+        .header { 
+            display: flex; 
+            justify-content: space-between; 
+            align-items: center;
+            border-bottom: 1px solid #333; 
+            padding-bottom: 12px; 
+            margin-bottom: 15px; 
+        }
+        .cliente-nome { font-weight: bold; font-size: 1.3em; color: var(--neon-blue); }
+        .cliente-id { font-size: 0.75em; color: #666; text-transform: uppercase; }
+
+        /* STATUS DOS CANAIS */
+        .canais { display: flex; gap: 8px; margin-bottom: 15px; flex-wrap: wrap; }
+        .badge { 
+            padding: 4px 10px; 
+            border-radius: 4px; 
+            font-size: 0.7em; 
+            background: #1a1a2e; 
+            color: #444;
+            border: 1px solid #222;
+            text-transform: uppercase;
+        }
+        .badge.ativo.zap { color: var(--neon-green); border-color: var(--neon-green); box-shadow: 0 0 5px rgba(0, 255, 65, 0.3); }
+        .badge.ativo.insta { color: var(--neon-pink); border-color: var(--neon-pink); }
+        .badge.ativo.tg { color: var(--neon-blue); border-color: var(--neon-blue); }
+
+        /* ÁREA DE LOGS */
+        .log-box {
+            background: #000;
+            height: 120px;
+            overflow-y: auto;
+            font-size: 0.8em;
+            padding: 12px;
+            border: 1px solid #222;
+            color: #0f0;
+            margin-bottom: 15px;
+            border-radius: 4px;
+            line-height: 1.4;
+        }
+
+        /* QR CODE E PAREAMENTO */
+        .qrcode-box {
+            text-align: center;
+            background: #fff;
+            padding: 15px;
+            display: none; 
+            border-radius: 8px;
+            margin-bottom: 15px;
+            animation: fadeIn 0.5s;
+        }
+        .qrcode-box img { width: 180px; height: 180px; }
+        .qr-aviso { color: #000; font-weight: bold; margin-bottom: 8px; font-size: 0.9em; }
+        .pairing-display { 
+            color: #000; 
+            font-size: 1.6em; 
+            font-weight: bold; 
+            letter-spacing: 2px;
+            background: #eee;
+            padding: 10px;
+            border-radius: 4px;
+            border: 2px dashed #000;
+        }
+
+        /* BOTÃO DE RESET */
+        .btn-reset {
+            background: transparent;
+            color: var(--neon-red);
+            border: 1px solid var(--neon-red);
+            padding: 10px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-family: 'Courier New', monospace;
+            font-weight: bold;
+            font-size: 0.8em;
+            transition: 0.3s;
+            text-transform: uppercase;
+        }
+        .btn-reset:hover { 
+            background: var(--neon-red); 
+            color: #000;
+            box-shadow: 0 0 15px var(--neon-red);
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: scale(0.9); }
+            to { opacity: 1; transform: scale(1); }
+        }
+    </style>
+</head>
+<body>
+
+    <h1>🚀 CALIXTO OMNISYSTEM DASHBOARD</h1>
+
+    <div class="grid-container">
+        <% clientes.forEach(function(cliente) { %>
+            <div class="card" id="card-<%= cliente.id %>">
+                <div class="header">
+                    <span class="cliente-nome"><%= cliente.nome %></span>
+                    <span class="cliente-id">#<%= cliente.id %></span>
+                </div>
+
+                <div class="canais">
+                    <span class="badge zap <%= cliente.canais.whatsapp.ativo ? 'ativo' : '' %>">WhatsApp</span>
+                    <span class="badge insta <%= cliente.canais.instagram.ativo ? 'ativo' : '' %>">Instagram</span>
+                    <span class="badge tg <%= cliente.canais.telegram.ativo ? 'ativo' : '' %>">Telegram</span>
+                </div>
+
+                <div class="log-box" id="log-<%= cliente.nome %>_WA">
+                    > Terminal pronto...<br>
+                </div>
+
+                <div class="qrcode-box" id="qr-<%= cliente.nome %>_WA">
+                    <div class="qr-aviso">⚠️ AÇÃO NECESSÁRIA</div>
+                    
+                    <img id="img-qr-<%= cliente.nome %>_WA" src="" alt="QR Code" style="display:none;">
+                    
+                    <div id="pairing-code-<%= cliente.nome %>_WA" class="pairing-display" style="display:none;"></div>
+                </div>
+
+                <button class="btn-reset" onclick="confirmarReset('<%= cliente.id %>')">
+                    🗑️ Resetar Sessão
+                </button>
+            </div>
+        <% }); %>
+    </div>
+
+    <script>
+        const socket = io();
+
+        // 1. Lógica de Reset
+        async function confirmarReset(id) {
+            const certeza = confirm(`⚠️ ATENÇÃO: Isso apagará os arquivos de conexão de [${id}].\n\nO bot será desconectado e você precisará ler o código novamente.\n\nDeseja continuar?`);
+            
+            if (certeza) {
+                try {
+                    const res = await fetch(`/api/desconectar/${id}`, { method: 'POST' });
+                    const result = await res.json();
+                    alert(result.mensagem);
+                    window.location.reload();
+                } catch (e) {
+                    alert('Erro ao processar reset.');
+                }
+            }
+        }
+
+        // 2. Escuta atualizações em tempo real
+        socket.on('atualizacao', (dados) => {
+            // Atualizar Log
+            if (dados.ultimoLog) {
+                const logBox = document.getElementById(`log-${dados.nome}`);
+                if (logBox) {
+                    const hora = new Date().toLocaleTimeString();
+                    const novaLinha = `<div><span style="color:#666">[${hora}]</span> ${dados.ultimoLog}</div>`;
+                    logBox.innerHTML = novaLinha + logBox.innerHTML;
+                }
+            }
+
+            // Interface de Conexão
+            const divBox = document.getElementById(`qr-${dados.nome}`);
+            const imgQr = document.getElementById(`img-qr-${dados.nome}`);
+            const divCode = document.getElementById(`pairing-code-${dados.nome}`);
+
+            if (dados.status === 'online') {
+                if (divBox) divBox.style.display = 'none';
+            } else {
+                if (dados.qrcode) {
+                    divBox.style.display = 'block';
+                    imgQr.style.display = 'inline-block';
+                    divCode.style.display = 'none';
+                    imgQr.src = dados.qrcode;
+                } else if (dados.pairingCode) {
+                    divBox.style.display = 'block';
+                    imgQr.style.display = 'none';
+                    divCode.style.display = 'block';
+                    divCode.innerText = dados.pairingCode;
+                }
+            }
+        });
+    </script>
+</body>
+</html>

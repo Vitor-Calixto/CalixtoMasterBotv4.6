@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <title>Dashboard | Calixto OmniSystem</title>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap" rel="stylesheet">
+    <style>
+        body { background: #000; color: #fff; font-family: 'Inter', sans-serif; padding: 30px; }
+        
+        /* CABEÇALHO */
+        .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 40px; }
+        .logo { font-size: 22px; font-weight: bold; display: flex; align-items: center; gap: 10px; }
+        .btn-primary { background: #0066ff; color: white; border: none; padding: 10px 20px; border-radius: 6px; font-weight: 600; cursor: pointer; }
+        .btn-primary:hover { background: #0052cc; }
+
+        /* GRID DE CARDS */
+        .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 20px; }
+        
+        /* CARD ESTILO WHATSAPP IMAGE */
+        .card { 
+            background: #0a0a0a; border: 1px solid #222; border-radius: 16px; padding: 25px; 
+            position: relative; display: flex; flex-direction: column; gap: 15px;
+        }
+        
+        .card-header { display: flex; justify-content: space-between; align-items: center; }
+        .client-name { font-size: 18px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+        .edit-pen { color: #666; font-size: 12px; cursor: pointer; }
+        .edit-pen:hover { color: #fff; }
+
+        /* TOGGLE SWITCH (IGUAL IMAGEM) */
+        .switch { position: relative; display: inline-block; width: 44px; height: 24px; }
+        .switch input { opacity: 0; width: 0; height: 0; }
+        .slider { position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background-color: #333; transition: .4s; border-radius: 34px; }
+        .slider:before { position: absolute; content: ""; height: 18px; width: 18px; left: 3px; bottom: 3px; background-color: white; transition: .4s; border-radius: 50%; }
+        input:checked + .slider { background-color: #00cc66; }
+        input:checked + .slider:before { transform: translateX(20px); }
+
+        /* CAIXA DE NÚMERO */
+        .number-box { 
+            background: #111; border: 1px solid #222; padding: 12px; border-radius: 8px; 
+            color: #888; font-size: 14px; display: flex; align-items: center; gap: 10px;
+        }
+
+        /* CAIXA DE CÓDIGO (PAREAMENTO) */
+        .code-box {
+            font-family: monospace; color: #ffff00; font-size: 14px; text-align: center;
+            margin-top: -10px; margin-bottom: 5px; min-height: 20px;
+        }
+
+        /* BOTÃO AZUL GRANDE */
+        .btn-fluxo { 
+            background: #0066ff; color: white; text-decoration: none; padding: 12px; 
+            border-radius: 8px; font-weight: 600; text-align: center; display: block; 
+            transition: 0.2s;
+        }
+        .btn-fluxo:hover { background: #0052cc; }
+
+        /* BOTÃO LIXEIRA */
+        .trash-btn { 
+            background: #222; color: #666; border: none; padding: 12px; 
+            border-radius: 8px; cursor: pointer; width: 45px; 
+        }
+        .trash-btn:hover { background: #331111; color: #f55; }
+
+        .row-btns { display: flex; gap: 10px; }
+
+        /* MODAL */
+        .modal-overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.8); align-items: center; justify-content: center; z-index: 1000; }
+        .modal { background: #151515; padding: 30px; border-radius: 12px; border: 1px solid #333; width: 350px; text-align: center; }
+        .modal input { width: 100%; padding: 12px; background: #222; border: 1px solid #333; color: white; margin: 10px 0; border-radius: 6px; box-sizing: border-box; }
+        .modal-title { font-size: 20px; font-weight: 600; margin-bottom: 20px; }
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <div class="logo"><i class="fas fa-rocket"></i> Calixto OmniSystem</div>
+        <button class="btn-primary" onclick="openModal()">+ Novo Cliente</button>
+    </div>
+
+    <div class="grid" id="grid"></div>
+
+    <div class="modal-overlay" id="modal">
+        <div class="modal">
+            <div class="modal-title">Novo Cliente</div>
+            <input id="new-name" placeholder="Nome (Ex: Calixto Dev)">
+            <input id="new-num" placeholder="WhatsApp (55...)">
+            <button class="btn-primary" style="width:100%; margin-top:10px;" onclick="createClient()">Criar</button>
+            <button onclick="closeModal()" style="background:none; border:none; color:#666; margin-top:15px; cursor:pointer;">Cancelar</button>
+        </div>
+    </div>
+
+    <script src="/socket.io/socket.io.js"></script>
+    <script>
+        const socket = io();
+
+        async function load() {
+            const res = await fetch('/api/clientes');
+            const data = await res.json();
+            const grid = document.getElementById('grid');
+            grid.innerHTML = '';
+
+            data.forEach(c => {
+                const isChecked = c.ativo ? 'checked' : '';
+                grid.innerHTML += `
+                <div class="card">
+                    <div class="card-header">
+                        <div class="client-name">
+                            ${c.nome} 
+                            <i class="fas fa-pencil-alt edit-pen"></i>
+                        </div>
+                        <label class="switch">
+                            <input type="checkbox" ${isChecked} onchange="toggle('${c.id}')">
+                            <span class="slider"></span>
+                        </label>
+                    </div>
+
+                    <div class="number-box">
+                        <i class="fab fa-whatsapp"></i> ${c.numero}
+                    </div>
+
+                    <div class="code-box" id="code-${c.id}">
+                        ${c.status === 'ONLINE' ? '<span style="color:#0f0">● CONECTADO</span>' : 'Aguardando Código...'}
+                    </div>
+
+                    <div class="row-btns">
+                        <a href="/editor/${c.id}" class="btn-fluxo" style="flex:1">
+                            <i class="fas fa-project-diagram"></i> Editar Fluxo
+                        </a>
+                        <button class="trash-btn" onclick="del('${c.id}')">
+                            <i class="fas fa-trash"></i>
+                        </button>
+                    </div>
+                </div>`;
+            });
+        }
+
+        async function createClient() {
+            const nome = document.getElementById('new-name').value;
+            const numero = document.getElementById('new-num').value;
+            await fetch('/api/clientes', { 
+                method: 'POST', headers: {'Content-Type':'application/json'},
+                body: JSON.stringify({ nome, numero }) 
+            });
+            closeModal();
+            load();
+        }
+
+        async function toggle(id) { await fetch(`/api/clientes/${id}/toggle`, { method: 'PUT' }); }
+        async function del(id) { if(confirm('Excluir?')) { await fetch(`/api/clientes/${id}`, { method: 'DELETE' }); load(); } }
+        
+        function openModal() { document.getElementById('modal').style.display='flex'; }
+        function closeModal() { document.getElementById('modal').style.display='none'; }
+
+        // Socket: Receber Código
+        socket.on('pairing_code', (d) => {
+            const el = document.getElementById(`code-${d.clienteId}`);
+            if(el) {
+                el.innerText = d.code;
+                el.style.color = '#ffff00';
+            }
+        });
+
+        socket.on('status_change', () => load());
+
+        load();
+    </script>
+</body>
+</html>

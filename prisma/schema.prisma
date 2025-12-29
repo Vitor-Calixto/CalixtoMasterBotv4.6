@@ -1,0 +1,34 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Cliente {
+  id           String   @id @default(uuid())
+  nome         String
+  numero       String   @unique
+  ativo        Boolean  @default(true)
+  fluxoJson    Json?    // Aqui fica aquele JSON colorido
+  criadoEm     DateTime @default(now())
+}
+
+model SessaoAtiva {
+  id        String @id @default(uuid())
+  clienteId String
+  chatId    String // O ID do zap da pessoa (552199...)
+  noAtual   String // Onde ela parou no fluxo
+  dados     Json?  // Variáveis capturadas
+  updatedAt DateTime @updatedAt
+
+  @@unique([clienteId, chatId]) // Garante 1 sessão por pessoa
+}

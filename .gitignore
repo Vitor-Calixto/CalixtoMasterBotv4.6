@@ -1,0 +1,32 @@
+# Node
+node_modules/
+
+# Environment variables
+.env
+.env.*
+
+# Auth / Sessions (WhatsApp, Telegram, etc)
+auth_info_*/
+sessions/
+
+# Local databases
+database.json
+*.db
+*.sqlite
+
+# Prisma
+/generated/prisma
+/prisma/migrations/
+
+# Logs
+logs/
+*.log
+
+# OS / Editor
+.DS_Store
+.vscode/
+.idea/
+
+# Temporary files
+tmp/
+temp/

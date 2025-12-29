@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <title>Editor de Fluxo | Calixto OmniSystem</title>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        body { margin: 0; background: #121212; color: #fff; font-family: 'Segoe UI', sans-serif; overflow: hidden; user-select: none; }
+        
+        header { height: 60px; background: #1a1a1a; border-bottom: 1px solid #333; display: flex; justify-content: space-between; align-items: center; padding: 0 30px; }
+        .save-btn { background: #0066ff; color: white; border: none; padding: 10px 25px; border-radius: 6px; cursor: pointer; font-weight: bold; }
+        .save-btn:hover { background: #0052cc; }
+
+        .main { display: flex; height: calc(100vh - 60px); }
+        .sidebar { width: 220px; background: #1a1a1a; border-right: 1px solid #333; padding: 20px; display: flex; flex-direction: column; gap: 10px; }
+        .tool { background: #252525; padding: 12px; border-radius: 6px; cursor: grab; border: 1px solid #333; display: flex; align-items: center; gap: 10px; font-size: 13px; }
+        .tool:hover { background: #333; border-color: #555; }
+
+        .canvas { flex: 1; position: relative; background-image: radial-gradient(#333 1px, transparent 1px); background-size: 20px 20px; overflow: hidden; }
+        
+        /* BLOCOS */
+        .node { 
+            position: absolute; width: 260px; background: #222; border: 1px solid #444; 
+            border-radius: 8px; box-shadow: 0 4px 15px rgba(0,0,0,0.5); 
+            display: flex; flex-direction: column; z-index: 10; 
+        }
+        .node.selected { border-color: #0066ff; box-shadow: 0 0 0 2px rgba(0,100,255,0.3); }
+
+        /* CABEÇALHO DO BLOCO (ÁREA DE ARRASTAR) */
+        .node-header { 
+            padding: 10px; font-size: 12px; font-weight: bold; text-transform: uppercase; 
+            background: rgba(255,255,255,0.05); cursor: grab; border-radius: 8px 8px 0 0;
+            display: flex; justify-content: space-between; align-items: center;
+        }
+        .node-header:active { cursor: grabbing; }
+
+        .node-body { padding: 15px; display: flex; flex-direction: column; gap: 8px; }
+        
+        /* INPUTS (NÃO ARRASTÁVEIS) */
+        input, textarea {
+            background: #111; border: 1px solid #333; color: #ddd; padding: 8px; 
+            border-radius: 4px; font-family: inherit; font-size: 12px; resize: none; width: 100%; box-sizing: border-box;
+        }
+        input:focus, textarea:focus { outline: none; border-color: #0066ff; }
+
+        /* TIPOS DE BLOCOS */
+        .node[data-type="start"] { border-top: 4px solid #00f260; }
+        .node[data-type="mensagem"] { border-top: 4px solid #4facfe; }
+        .node[data-type="menu"] { border-top: 4px solid #f09819; }
+        .node[data-type="finalizar"] { border-top: 4px solid #ff4b1f; }
+
+        /* CONEXÕES */
+        .handle { width: 14px; height: 14px; background: #555; border: 2px solid #fff; border-radius: 50%; position: absolute; cursor: crosshair; z-index: 20; transition: 0.2s; }
+        .handle:hover { background: #0066ff; transform: scale(1.3); }
+        .handle-in { top: 20px; left: -8px; } /* Entrada sempre no topo esquerda */
+        
+        /* Saída Padrão (Direita) */
+        .handle-out { top: 50%; right: -8px; transform: translateY(-50%); }
+
+        /* Botão Adicionar Opção (Menu) */
+        .btn-add-opt { background: #333; border: 1px dashed #555; color: #888; padding: 5px; font-size: 10px; cursor: pointer; text-align: center; border-radius: 4px; margin-top: 5px; }
+        .btn-add-opt:hover { background: #444; color: #fff; }
+
+        /* Linhas */
+        svg { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 5; }
+        .line { fill: none; stroke: #666; stroke-width: 2px; cursor: pointer; pointer-events: stroke; }
+        .line:hover { stroke: #fff; stroke-width: 3px; }
+    </style>
+</head>
+<body>
+
+<header>
+    <a href="/" style="color:#aaa; text-decoration:none;">⬅ Voltar</a>
+    <div style="font-weight:bold"><%= cliente.nome %></div>
+    <button class="save-btn" onclick="salvar()">Salvar Fluxo</button>
+</header>
+
+<div class="main">
+    <div class="sidebar">
+        <div class="tool" draggable="true" ondragstart="drag(event)" data-type="mensagem"><i class="fas fa-comment"></i> Mensagem Simples</div>
+        <div class="tool" draggable="true" ondragstart="drag(event)" data-type="menu"><i class="fas fa-list-ol"></i> Menu de Opções</div>
+        <div class="tool" draggable="true" ondragstart="drag(event)" data-type="finalizar"><i class="fas fa-stop"></i> Finalizar</div>
+    </div>
+
+    <div class="canvas" id="canvas" ondrop="drop(event)" ondragover="allowDrop(event)">
+        <svg id="svg"></svg>
+    </div>
+</div>
+
+<script>
+    const CLIENTE_ID = "<%= cliente.id %>";
+    let fluxo = { nodes: [], connections: [] };
+    
+    // Tenta carregar. Se for novo, CRIA O BLOCO START AUTOMÁTICO
+    try { 
+        fluxo = JSON.parse('<%- JSON.stringify(fluxo || {}) %>'); 
+        if(!fluxo.nodes) fluxo.nodes = [];
+        if(!fluxo.connections) fluxo.connections = [];
+        
+        // Garante que existe um bloco START
+        if(!fluxo.nodes.find(n => n.type === 'start')) {
+            fluxo.nodes.push({ id: 'start_node', type: 'start', x: 50, y: 50, data: { texto: 'Olá! Bem-vindo.' } });
+        }
+    } catch(e){}
+
+    let tempLine = null;
+
+    // RENDERIZAR
+    function render() {
+        const cvs = document.getElementById('canvas');
+        const svg = document.getElementById('svg');
+        cvs.querySelectorAll('.node').forEach(e => e.remove());
+        svg.innerHTML = '';
+
+        fluxo.nodes.forEach(drawNode);
+        fluxo.connections.forEach(drawLine);
+    }
+
+    function drawNode(n) {
+        const el = document.createElement('div');
+        el.className = 'node';
+        el.style.left = n.x + 'px';
+        el.style.top = n.y + 'px';
+        el.setAttribute('data-type', n.type);
+        el.id = n.id;
+
+        // Cabeçalho (Área de Arrastar)
+        let html = `
+            <div class="node-header" onmousedown="startDrag(event, '${n.id}')">
+                <span>${n.type === 'start' ? 'INÍCIO / BOAS-VINDAS' : n.type.toUpperCase()}</span>
+                ${n.type !== 'start' ? `<i class="fas fa-times" style="cursor:pointer" onclick="delNode('${n.id}')"></i>` : ''}
+            </div>
+            <div class="node-body">
+        `;
+
+        // Conteúdo
+        if(n.type === 'start' || n.type === 'mensagem') {
+            html += `<label>Mensagem:</label><textarea rows="3" oninput="upd('${n.id}', 'texto', this.value)">${n.data.texto || ''}</textarea>`;
+            // Saída padrão
+            html += `<div class="handle handle-out" onmousedown="startLine(event, '${n.id}', 'default')"></div>`;
+        } 
+        else if(n.type === 'menu') {
+            html += `<label>Título:</label><input value="${n.data.texto || ''}" oninput="upd('${n.id}', 'texto', this.value)">`;
+            
+            // Opções Dinâmicas
+            if(!n.data.options) n.data.options = ["Opção 1"];
+            n.data.options.forEach((opt, idx) => {
+                const i = idx + 1;
+                // Renderiza Input da Opção e a Bolinha correspondente
+                html += `
+                    <div style="position:relative; margin-top:10px;">
+                        <input value="${opt}" placeholder="Opção ${i}" oninput="updOpt('${n.id}', ${idx}, this.value)">
+                        <div class="handle" style="right:-23px; top:50%; transform:translateY(-50%); background:#f09819" 
+                             title="Opção ${i}" onmousedown="startLine(event, '${n.id}', 'opt-${i}')">
+                        </div>
+                    </div>
+                `;
+            });
+
+            html += `<div class="btn-add-opt" onclick="addOpt('${n.id}')">+ Adicionar Opção</div>`;
+        }
+
+        // Entrada (Todos têm entrada, menos START se quiser ser purista, mas deixamos pra loops)
+        if(n.type !== 'start') {
+            html += `<div class="handle handle-in" onmouseup="endLine(event, '${n.id}')"></div>`;
+        }
+
+        html += `</div>`; // fecha body
+        el.innerHTML = html;
+        document.getElementById('canvas').appendChild(el);
+    }
+
+    // --- FUNÇÕES DE ARRASTAR (CORRIGIDA) ---
+    function startDrag(e, id) {
+        // NÃO PROPAGA se for input, mas aqui o evento já está só no header
+        const node = fluxo.nodes.find(n => n.id === id);
+        const startX = e.clientX; const startY = e.clientY;
+        const origX = node.x; const origY = node.y;
+
+        function move(ev) {
+            node.x = origX + (ev.clientX - startX);
+            node.y = origY + (ev.clientY - startY);
+            render();
+        }
+        function stop() { document.removeEventListener('mousemove', move); document.onmouseup = null; }
+        document.addEventListener('mousemove', move);
+        document.onmouseup = stop;
+    }
+
+    // --- LÓGICA DO MENU ---
+    function addOpt(id) {
+        const n = fluxo.nodes.find(x => x.id === id);
+        if(!n.data.options) n.data.options = [];
+        n.data.options.push(`Opção ${n.data.options.length + 1}`);
+        render();
+    }
+    function updOpt(id, idx, val) {
+        const n = fluxo.nodes.find(x => x.id === id);
+        n.data.options[idx] = val;
+    }
+    function upd(id, key, val) {
+        const n = fluxo.nodes.find(x => x.id === id);
+        n.data[key] = val;
+    }
+
+    // --- CONEXÕES ---
+    function drawLine(c) {
+        const src = document.getElementById(c.source);
+        const tgt = document.getElementById(c.target);
+        if(!src || !tgt) return;
+
+        // Procura handle específico (ex: opt-1) ou o default
+        let hOut = src.querySelector(`div[onmousedown*="'${c.handle}'"]`);
+        if(!hOut) hOut = src.querySelector('.handle-out');
+        const hIn = tgt.querySelector('.handle-in');
+
+        if(hOut && hIn) {
+            const r1 = hOut.getBoundingClientRect();
+            const r2 = hIn.getBoundingClientRect();
+            const cont = document.getElementById('canvas').getBoundingClientRect();
+            
+            const x1 = r1.left + r1.width/2 - cont.left;
+            const y1 = r1.top + r1.height/2 - cont.top;
+            const x2 = r2.left + r2.width/2 - cont.left;
+            const y2 = r2.top + r2.height/2 - cont.top;
+
+            const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+            path.setAttribute("class", "line");
+            path.setAttribute("d", `M ${x1} ${y1} C ${x1+50} ${y1}, ${x2-50} ${y2}, ${x2} ${y2}`);
+            path.onclick = () => delConn(c.id);
+            document.getElementById('svg').appendChild(path);
+        }
+    }
+
+    function startLine(e, id, handle) {
+        e.stopPropagation();
+        const rect = document.getElementById('canvas').getBoundingClientRect();
+        tempLine = { src: id, handle: handle, x: e.clientX - rect.left, y: e.clientY - rect.top };
+        
+        const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+        path.setAttribute("id", "temp-line");
+        path.setAttribute("class", "line");
+        path.style.strokeDasharray = "5";
+        document.getElementById('svg').appendChild(path);
+        
+        document.addEventListener('mousemove', moveLine);
+        document.addEventListener('mouseup', stopLine);
+    }
+
+    function moveLine(e) {
+        const rect = document.getElementById('canvas').getBoundingClientRect();
+        const x2 = e.clientX - rect.left;
+        const y2 = e.clientY - rect.top;
+        document.getElementById('temp-line').setAttribute("d", `M ${tempLine.x} ${tempLine.y} L ${x2} ${y2}`);
+    }
+
+    function stopLine() {
+        const t = document.getElementById('temp-line');
+        if(t) t.remove();
+        tempLine = null;
+        document.removeEventListener('mousemove', moveLine);
+        document.removeEventListener('mouseup', stopLine);
+    }
+
+    function endLine(e, tgtId) {
+        if(tempLine && tempLine.src !== tgtId) {
+            fluxo.connections.push({ id:'c'+Date.now(), source: tempLine.src, handle: tempLine.handle, target: tgtId });
+            render();
+        }
+    }
+
+    // --- GERAL ---
+    function allowDrop(e){e.preventDefault();}
+    function drag(e){e.dataTransfer.setData("type", e.target.getAttribute("data-type"));}
+    function drop(e) {
+        e.preventDefault();
+        const type = e.dataTransfer.getData("type");
+        const rect = document.getElementById('canvas').getBoundingClientRect();
+        fluxo.nodes.push({ id: 'n'+Date.now(), type, x: e.clientX - rect.left, y: e.clientY - rect.top, data: {} });
+        render();
+    }
+    function delNode(id){
+        fluxo.nodes = fluxo.nodes.filter(n=>n.id!==id);
+        fluxo.connections = fluxo.connections.filter(c=>c.source!==id && c.target!==id);
+        render();
+    }
+    function delConn(id){
+        fluxo.connections = fluxo.connections.filter(c=>c.id!==id);
+        render();
+    }
+    async function salvar() {
+        const btn = document.querySelector('.save-btn');
+        btn.innerText = '...';
+        await fetch(`/api/fluxo/${CLIENTE_ID}`, {
+            method:'POST', headers:{'Content-Type':'application/json'},
+            body: JSON.stringify({fluxo})
+        });
+        btn.innerText = 'Salvo!';
+        setTimeout(()=>btn.innerText='Salvar Fluxo', 1000);
+    }
+
+    window.onload = render;
+</script>
+</body>
+</html>

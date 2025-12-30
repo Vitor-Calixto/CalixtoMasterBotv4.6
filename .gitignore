@@ -1,32 +1,19 @@
-# Node
+# Dependências gigantes (o servidor instala sozinho depois)
 node_modules/
 
-# Environment variables
+# Segurança (Senhas do Banco e Tokens)
 .env
-.env.*
 
-# Auth / Sessions (WhatsApp, Telegram, etc)
-auth_info_*/
+# Sessões do WhatsApp (Nunca suba isso, contém seu login!)
 sessions/
+auth_info/
 
-# Local databases
-database.json
-*.db
-*.sqlite
-
-# Prisma
-/generated/prisma
-/prisma/migrations/
-
-# Logs
-logs/
-*.log
-
-# OS / Editor
+# Arquivos de sistema/logs
 .DS_Store
-.vscode/
-.idea/
+npm-debug.log
+yarn-error.log
 
-# Temporary files
-tmp/
-temp/
+# Arquivos temporários ou antigos que você deletou
+database.json
+prisma.config.ts
+clientes/

@@ -1,70 +1,116 @@
-🚀 Calixto OmniSystem - Multi-Bot SaaS v2.0
-O Calixto OmniSystem é uma infraestrutura escalável para gestão de múltiplos chatbots em diferentes plataformas (WhatsApp, Instagram, Telegram) com foco em baixa manutenção e alta performance.
+# 🚀 Calixto OmniSystem - SaaS v4.0
 
-📝 Registro de Mudanças (Changelog v1.0 -> v2.0)
-Nesta versão, o sistema deixou de ser um bot fixo e tornou-se uma plataforma dinâmica. As principais atualizações foram:
+Plataforma de automação de atendimento via WhatsApp (SaaS) com construtor de fluxo visual (Drag & Drop), atendimento humanizado e arquitetura multi-tenant.
 
-1. Migração para Arquitetura Baseada em JSON (Dynamic Scaling)
-Antes: Os clientes eram configurados manualmente no código principal.
+---
 
-Agora: Todo o sistema é controlado pelo database.json. Adicionar um cliente não exige mexer em uma linha de código .js.
+## 🛠️ Stack Tecnológica
 
-2. Implementação do "Cérebro Universal" Multicanal
-Separação de Contexto: Criamos uma lógica que identifica de qual plataforma a mensagem vem (WhatsApp ou Instagram) e busca a "gaveta" de textos correta no JSON. Isso permite formatações diferentes (ex: negrito no Zap, texto limpo no Insta) sem duplicar código.
+* **Backend:** Node.js + Express
+* **Database:** PostgreSQL + Prisma ORM
+* **WhatsApp Engine:** @whiskeysockets/baileys (Socket puro)
+* **Frontend:** EJS (Server-side rendering) + HTML5/CSS3
+* **Real-time:** Socket.io (para status e pareamento)
 
-3. Dashboard Administrativa Real-Time
-Visual Cyberpunk: Interface em EJS com Socket.io para monitoramento de logs em tempo real.
+---
 
-Pairing Code System: Implementada a conexão via código de pareamento de 8 dígitos, eliminando a necessidade de leitura de QR Code via terminal em servidores remotos.
+## 📂 Estrutura de Pastas e Arquitetura
 
-Cadeado de Conexão: Travas lógicas para impedir a geração múltipla de códigos, evitando banimento de IP pelo WhatsApp.
+O projeto segue uma arquitetura modular para facilitar a manutenção e escalabilidade.
 
-4. Gestão de Sessões Independente
-Sandboxing: Cada cliente possui sua própria pasta auth_info_, garantindo que a queda de um bot não afete os outros.
+### 1. Raiz do Projeto
+* **`index.js`**: O coração do sistema.
+    * Inicia o servidor Express (Porta 3000).
+    * Gerencia as rotas da API (`/api/clientes`, `/api/fluxo`).
+    * Renderiza as views (Dashboard e Editor).
+    * Inicializa o Socket.io e o Banco de Dados.
+* **`.env`**: Armazena credenciais sensíveis (URL do Banco de Dados).
+* **`schema.prisma`** (dentro de `/prisma`): Define a estrutura do banco de dados (Tabelas: Clientes, Sessões).
 
-Reset de Sessão: Rota de API e botão no frontend para limpar caches corrompidos diretamente pelo painel.
+### 2. Pasta `modulos/` (O Motor)
+Aqui reside a lógica pesada do sistema.
+* **`whatsapp.js`**: Gerencia a conexão com a API do Baileys.
+    * Gera o **Código de Pareamento**.
+    * Aplica **Travas de Segurança** (Anti-grupo, Anti-spam, Anti-delay).
+    * Escuta mensagens recebidas e repassa para o Cérebro.
+* **`interpretador.js`**: O "Cérebro" do Bot.
+    * Lê o fluxo JSON do cliente no banco de dados.
+    * Gerencia o estado do usuário (onde ele está no fluxo).
+    * **Humanização:** Calcula delays de digitação baseados no tamanho do texto e envia status `composing` (digitando...).
+    * Executa a lógica de nós (Start, Menu, Condição de Horário).
 
-🛠️ Pilares do Sistema
-🧠 O Cérebro (/clientes/universal.js)
-Atua como um navegador de estados. Ele recebe a mensagem, consulta a etapa atual do usuário na memória e entrega a próxima resposta baseada no mapa de fluxo.
+### 3. Pasta `views/` (O Frontend)
+Interfaces visuais renderizadas pelo EJS.
+* **`dashboard.ejs`**: Painel Administrativo.
+    * Listagem de clientes em Cards.
+    * Botão ON/OFF (Switch) para ligar/desligar bots.
+    * Caixa de recebimento do Código de Pareamento em tempo real.
+* **`editor.ejs`**: Construtor de Fluxos (Visual).
+    * Interface Drag & Drop (Arrastar e Soltar).
+    * Criação de nós: Mensagem, Menu, Condição, Transferir.
+    * Desenho de linhas de conexão (SVG Bézier Curves).
+    * Salva a estrutura JSON diretamente no banco.
 
-⚙️ O Motor (/modulos/whatsapp.js)
-Configurado com Pino Logger (Silent) para garantir que o terminal do servidor fique limpo. Possui filtros anti-spam para grupos e status, além de delay humano para evitar banimentos.
+### 4. Pasta `sessions/`
+* Armazena as credenciais de autenticação do WhatsApp (arquivos de sessão).
+* *Nota:* Esta pasta é gerada automaticamente e **não** deve ser enviada para o GitHub (`.gitignore`).
 
-🖥️ O Painel (/modulos/dashboard.js)
-Servidor Express que gerencia as rotas de API e a entrega de logs via WebSocket.
+### 5. Pasta `prisma/`
+* Contém o `schema.prisma` que define as tabelas `Cliente` e `Sessao`.
+* Gerencia as migrações do banco de dados PostgreSQL.
 
-🚀 Guia de Operação
-Como adicionar um novo cliente:
-Abra o database.json.
+---
 
-Adicione um novo objeto com a seguinte estrutura:
+## ⚙️ Funcionalidades Principais
 
-JSON
+1.  **Conexão via Pairing Code:** Sem necessidade de QR Code. O sistema gera um código de 8 dígitos para conectar no celular.
+2.  **Editor Visual de Fluxo:** Crie árvores de decisão complexas arrastando caixinhas.
+3.  **Atendimento Humanizado:** O bot simula o tempo de leitura e digitação antes de responder.
+4.  **Sistema Anti-Travas:** Ignora mensagens antigas, grupos e status para não sobrecarregar a memória.
+5.  **Multi-Tenant:** Um único servidor roda múltiplos clientes isolados.
 
-{
-  "id": "nome_unico",
-  "nome": "Nome Exibição",
-  "canais": { "whatsapp": { "ativo": true, "numero": "5521..." } },
-  "bot": {
-    "whatsapp": { "menu": "Texto aqui", "opcao_1": "Resposta aqui" },
-    "instagram": { "menu": "Texto limpo aqui" }
-  }
-}
-Reinicie o processo: node index.js.
+---
 
-Como recuperar um bot travado:
-Acesse o Dashboard (localhost:3000).
+## 🚀 Como Rodar o Projeto
 
-Clique no botão "Resetar Sessão" no card do cliente.
+### Pré-requisitos
+* Node.js instalado (v18+)
+* Banco de Dados PostgreSQL (Local ou Nuvem ex: Neon/Supabase)
 
-Aguarde o novo código de 8 dígitos aparecer e vincule o aparelho novamente.
+### Instalação
 
-🔒 Segurança e Boas Práticas
-Git: Nunca suba as pastas auth_info_ para o repositório (contêm chaves privadas).
+1.  **Instale as dependências:**
+    ```bash
+    npm install
+    ```
 
-Maturação: Não conecte números recém-comprados. Recomenda-se 3 dias de uso humano antes de ativar o bot.
+2.  **Configure o Banco de Dados:**
+    Crie um arquivo `.env` na raiz e adicione:
+    ```env
+    DATABASE_URL="postgresql://usuario:senha@host:porta/banco?schema=public"
+    ```
 
-IP: Evite reiniciar o servidor muitas vezes em menos de 1 minuto para não ter o IP bloqueado temporariamente pelo WhatsApp.
+3.  **Sincronize o Banco (Prisma):**
+    ```bash
+    npx prisma db push
+    ```
 
-Calixto OmniSystem - Transformando conversas em processos automáticos. 🤖🔥
+4.  **Inicie o Servidor:**
+    ```bash
+    node index.js
+    ```
+
+5.  **Acesse:**
+    Abra `http://localhost:3000` no seu navegador.
+
+---
+
+## 📝 Logs e Debug
+
+* **Verde:** `[NOME] ✅ CONECTADO` - Bot online e pronto.
+* **Amarelo:** Tentativa de pareamento ou reconexão.
+* **Vermelho:** Erro crítico (verifique se o banco está online).
+
+---
+
+**Desenvolvido por Calixto Dev**
